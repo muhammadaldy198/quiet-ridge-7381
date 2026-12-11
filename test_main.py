@@ -1,38 +1,43 @@
 # SPDX-License-Identifier: MIT
-"""Tests for the standup entry output."""
+"""Gate checks for the standup status output file."""
 
 import unittest
 from pathlib import Path
 
 import main
 
+LIMIT = 160
+PREFIX = "Shipped PR #5512."
+WORKING = "Working on auth."
+PIVOT = "/healthz."
 
-class GateCase(unittest.TestCase):
-    def test_length_gate(self):
-        body = main.TEXT
-        self.assertTrue(1 <= len(body) <= 160)
-        self.assertTrue(body.strip())
-        self.assertNotIn("\n", body)
-        self.assertTrue(body.endswith("/healthz."))
-        print("chars=%d bytes=%d" % (len(body), len(body.encode("utf-8"))))
 
-    def test_buckets_present(self):
-        body = main.TEXT
-        self.assertTrue(body.startswith("Shipped PR #5512"))
-        self.assertIn("Working on auth.", body)
-        self.assertIn("Blocked on /healthz", body)
-        self.assertEqual(body.count("/healthz"), 2)
-        self.assertLessEqual(len(body), 160)
+class StandupGate(unittest.TestCase):
+    def test_gate_bounds(self):
+        text = main.TEXT
+        self.assertTrue(1 <= len(text) <= LIMIT)
+        self.assertTrue(text.strip())
+        self.assertNotIn("\n", text)
+        self.assertTrue(text.endswith(PIVOT))
+        print("chars=%d bytes=%d" % (len(text), len(text.encode("utf-8"))))
 
-    def test_output_file_matches(self):
+    def test_three_standup_buckets(self):
+        text = main.TEXT
+        self.assertTrue(text.startswith(PREFIX))
+        self.assertIn(WORKING, text)
+        self.assertIn("Blocked on", text)
+        self.assertEqual(text.count("/healthz"), 2)
+        self.assertLessEqual(len(text), LIMIT)
+
+    def test_clean_run_reproduces_text(self):
         main.main()
-        written = Path("/output/entry.txt").read_text(encoding="utf-8")
-        self.assertEqual(written, main.TEXT)
-        self.assertTrue(1 <= len(written) <= 160)
+        on_disk = Path("/output/entry.txt").read_text(encoding="utf-8")
+        self.assertEqual(on_disk, main.TEXT)
+        self.assertTrue(1 <= len(on_disk) <= LIMIT)
 
 
 if __name__ == "__main__":
-    GateCase("test_length_gate").run()
-    GateCase("test_buckets_present").run()
-    GateCase("test_output_file_matches").run()
+    StandupGate("test_gate_bounds").run()
+    StandupGate("test_three_standup_buckets").run()
+    StandupGate("test_clean_run_reproduces_text").run()
     print("PASS")
